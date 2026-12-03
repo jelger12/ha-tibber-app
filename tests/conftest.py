@@ -61,7 +61,8 @@ class FakeTibber:
         self.gql_headers: dict[str, str] = {}
         self.gql_errors: list[dict[str, Any]] | None = None
         self.auth_error_style = "http"
-        self.preferred = E208_ID
+        self.preferred: str | None = E208_ID
+        self.car_connected = False
         self.levels = {ZOE_ID: 25, E208_ID: 49}
         self.vehicles = {ZOE_ID: "Zoe", E208_ID: "e-208"}
         self.mutations: list[dict[str, Any]] = []
@@ -158,10 +159,22 @@ class FakeTibber:
         for alias, cid in re.findall(r'(c\d+): vehicleCharger\(id: "([^"]+)"\)', query):
             assert cid == CHARGER_ID
             home[alias] = {
+                # Like the real API: isPreferred only follows the setting
+                # while a car is connected; the setting itself is in
+                # userSettings.
                 "vehicles": [
-                    {"id": vid, "name": name, "isPreferred": vid == self.preferred}
+                    {
+                        "id": vid,
+                        "name": name,
+                        "isPreferred": self.car_connected and vid == self.preferred,
+                    }
                     for vid, name in self.vehicles.items()
-                ]
+                ],
+                "userSettings": [
+                    {"key": "isCableLockPermanent", "value": True},
+                    {"key": "preferredVehicleId", "value": self.preferred},
+                    {"key": "maxCurrentCharger", "value": 16},
+                ],
             }
         for alias, vid in re.findall(r'(v\d+): vehicle\(id: "([^"]+)"\)', query):
             me[alias] = {"battery": {"level": self.levels.get(vid)}}

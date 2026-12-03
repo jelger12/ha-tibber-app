@@ -33,7 +33,7 @@ from .const import (
 
 _LOGGER = logging.getLogger(__name__)
 
-USER_AGENT = "HomeAssistant-tibber_app/0.1.2"
+USER_AGENT = "HomeAssistant-tibber_app/0.1.3"
 REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=30)
 AUTH_ERROR_CODES = {"UNAUTHENTICATED", "UNAUTHORIZED", "FORBIDDEN"}
 
@@ -94,11 +94,19 @@ class Charger:
     id: str
     name: str
     vehicles: list[ChargerVehicle] = field(default_factory=list)
+    preferred_vehicle_id: str | None = None
 
     @property
     def preferred_vehicle(self) -> ChargerVehicle | None:
-        """Return the vehicle Tibber will charge on this charger."""
-        return next((v for v in self.vehicles if v.is_preferred), None)
+        """Return the vehicle set as "car to charge" on this charger.
+
+        This is the stored preferredVehicleId user setting. The per-vehicle
+        isPreferred flag is not used: it stays false while no car is
+        connected, even when a vehicle is set.
+        """
+        return next(
+            (v for v in self.vehicles if v.id == self.preferred_vehicle_id), None
+        )
 
 
 @dataclass(slots=True)
@@ -289,7 +297,7 @@ class TibberAppClient:
         """
         charger_parts = " ".join(
             f"c{i}: vehicleCharger(id: {_quote(cid)}) "
-            "{ vehicles { id name isPreferred } }"
+            "{ vehicles { id name isPreferred } userSettings { key value } }"
             for i, cid in enumerate(charger_ids)
         )
         vehicle_parts = " ".join(
@@ -324,9 +332,16 @@ class TibberAppClient:
             node = home.get(f"c{i}")
             if node is None:
                 continue
+            settings = {
+                s["key"]: s.get("value")
+                for s in node.get("userSettings") or []
+                if s and s.get("key")
+            }
+            preferred = settings.get(SETTING_PREFERRED_VEHICLE)
             status.chargers[cid] = Charger(
                 id=cid,
                 name=names.get(cid, cid),
+                preferred_vehicle_id=preferred if isinstance(preferred, str) else None,
                 vehicles=[
                     ChargerVehicle(
                         id=v["id"],

@@ -163,3 +163,20 @@ async def test_mutations(hass: HomeAssistant, fake_tibber: FakeTibber) -> None:
         },
     ]
     assert fake_tibber.logins == 1
+
+
+async def test_preferred_vehicle_read_from_user_settings(
+    hass: HomeAssistant, fake_tibber: FakeTibber
+) -> None:
+    """The setting counts, also while isPreferred is false (no car connected)."""
+    fake_tibber.car_connected = False
+    status, _, _ = await get_status(make_client(hass))
+    charger = status.chargers[CHARGER_ID]
+    assert not any(v.is_preferred for v in charger.vehicles)
+    assert charger.preferred_vehicle.id == E208_ID
+
+
+async def test_no_preferred_vehicle(hass: HomeAssistant, fake_tibber: FakeTibber) -> None:
+    fake_tibber.preferred = None
+    status, _, _ = await get_status(make_client(hass))
+    assert status.chargers[CHARGER_ID].preferred_vehicle is None
