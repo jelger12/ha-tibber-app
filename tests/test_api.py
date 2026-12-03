@@ -154,7 +154,7 @@ async def test_mutations(hass: HomeAssistant, fake_tibber: FakeTibber) -> None:
         {
             "homeId": HOME_ID,
             "chargerId": CHARGER_ID,
-            "settings": [{"key": "selectPreferredVehicle", "value": ZOE_ID}],
+            "settings": [{"key": "preferredVehicleId", "value": ZOE_ID}],
         },
         {
             "vehicleId": ZOE_ID,

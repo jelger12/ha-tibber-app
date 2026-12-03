@@ -4,7 +4,7 @@ Stelt de slim-laden-instellingen uit de Tibber-app beschikbaar als gewone Home A
 
 | Entiteit | Per | Wat |
 |---|---|---|
-| `select` "Op te laden auto" | laadpunt | De auto die Tibber op dit laadpunt laadt (`selectPreferredVehicle`) |
+| `select` "Op te laden auto" | laadpunt | De auto die Tibber op dit laadpunt laadt (`preferredVehicleId`) |
 | `number` "Accustand voor slim laden" | auto | De accustand waarmee Tibber het laadplan maakt (`offline.vehicle.batteryLevel`) |
 
 Beide worden periodiek teruggelezen uit Tibber, dus een wijziging in de Tibber-app komt ook in HA terecht.

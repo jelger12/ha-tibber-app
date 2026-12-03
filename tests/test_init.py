@@ -58,7 +58,7 @@ async def test_select_option(
     )
     await hass.async_block_till_done()
     assert fake_tibber.mutations[-1]["settings"] == [
-        {"key": "selectPreferredVehicle", "value": ZOE_ID}
+        {"key": "preferredVehicleId", "value": ZOE_ID}
     ]
     assert hass.states.get(SELECT).state == "Zoe"
 

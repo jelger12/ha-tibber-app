@@ -33,7 +33,7 @@ from .const import (
 
 _LOGGER = logging.getLogger(__name__)
 
-USER_AGENT = "HomeAssistant-tibber_app/0.1.1"
+USER_AGENT = "HomeAssistant-tibber_app/0.1.2"
 REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=30)
 AUTH_ERROR_CODES = {"UNAUTHENTICATED", "UNAUTHORIZED", "FORBIDDEN"}
 

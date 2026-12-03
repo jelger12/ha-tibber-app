@@ -25,5 +25,5 @@ TOKEN_FALLBACK_LIFETIME: Final = timedelta(hours=1)
 GIZMO_EV_CHARGER: Final = "EV_CHARGER"
 GIZMO_ELECTRIC_VEHICLE: Final = "ELECTRIC_VEHICLE"
 
-SETTING_PREFERRED_VEHICLE: Final = "selectPreferredVehicle"
+SETTING_PREFERRED_VEHICLE: Final = "preferredVehicleId"
 SETTING_BATTERY_LEVEL: Final = "offline.vehicle.batteryLevel"

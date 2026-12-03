@@ -114,6 +114,20 @@ class FakeTibber:
         if "homes { id }" in query:
             return self._ok(method, url, {"me": {"homes": [{"id": HOME_ID}]}})
         if "SetVehicleChargerSettings" in query:
+            if variables["settings"][0]["key"] != "preferredVehicleId":
+                # What the real API answers for an unknown setting key.
+                return AiohttpClientMockResponse(
+                    method,
+                    url,
+                    json={
+                        "errors": [
+                            {
+                                "message": 'Unexpected error in "mutateVehicleChargerSettings"',
+                                "extensions": {"code": "INTERNAL_SERVER_ERROR"},
+                            }
+                        ]
+                    },
+                )
             self.mutations.append(variables)
             self.preferred = variables["settings"][0]["value"]
             return self._ok(
