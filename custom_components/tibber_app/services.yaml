@@ -1,0 +1,17 @@
+debug_query:
+  fields:
+    config_entry:
+      required: false
+      selector:
+        config_entry:
+          integration: tibber_app
+    query:
+      required: true
+      example: "{ me { homes { id } } }"
+      selector:
+        text:
+          multiline: true
+    variables:
+      required: false
+      selector:
+        object:

@@ -1,0 +1,38 @@
+# Tibber app (Home Assistant custom integration)
+
+Stelt de slim-laden-instellingen uit de Tibber-app beschikbaar als gewone Home Assistant-entiteiten:
+
+| Entiteit | Per | Wat |
+|---|---|---|
+| `select` "Op te laden auto" | laadpunt | De auto die Tibber op dit laadpunt laadt (`selectPreferredVehicle`) |
+| `number` "Accustand voor slim laden" | auto | De accustand waarmee Tibber het laadplan maakt (`offline.vehicle.batteryLevel`) |
+
+Beide worden periodiek teruggelezen uit Tibber, dus een wijziging in de Tibber-app komt ook in HA terecht.
+
+> **Let op:** dit gebruikt de niet-officiële, ongedocumenteerde API achter de Tibber-app (`app.tibber.com/v4/gql`). Die kan zonder aankondiging veranderen.
+
+## Gedrag
+
+- **Token hergebruiken.** Er wordt één keer ingelogd met e-mail en wachtwoord. Het access token (een JWT, ongeveer 3 uur geldig) blijft alleen in het geheugen en wordt hergebruikt tot 5 minuten voor het verloopt. Bij een 401 of een `UNAUTHENTICATED`-fout wordt één keer opnieuw ingelogd. Het token komt nooit in de state machine, de recorder of op schijf.
+- **Eén request per poll.** Laadpunten, auto's, de gekozen auto en de accustanden komen in één GraphQL-query. Nieuwe of verwijderde laadpunten en auto's worden automatisch opgepikt.
+- **Schrijven alleen op verzoek.** De `number` stuurt alleen iets naar Tibber als een gebruiker of automation hem zet. Een nieuwe accustand laat Tibber een nieuw laadplan maken. Na elke schrijfactie wordt de status meteen teruggelezen.
+- **Netjes richting Tibber.** Er wordt een `User-Agent` meegestuurd. Bij een 429 wordt `Retry-After` gerespecteerd. Fouten worden niet blind opnieuw geprobeerd.
+- **Wachtwoord gewijzigd?** Dan start HA een reauth-flow.
+- **Interval** voor het teruglezen staat standaard op 15 minuten en is via de opties in te stellen (5 tot 240 minuten). Lezen maakt geen nieuw laadplan.
+
+## Installeren
+
+Via een HACS-compatibele store: voeg `https://github.com/jelger12/ha-tibber-app` toe als custom repository (categorie *integration*) en installeer **Tibber app**. Of handmatig: kopieer `custom_components/tibber_app` naar `/config/custom_components/tibber_app`.
+
+Herstart daarna Home Assistant en voeg de integratie toe via Instellingen → Apparaten en diensten → Integratie toevoegen → **Tibber app**.
+
+## Diagnose
+
+De actie `tibber_app.debug_query` (alleen voor beheerders) voert een **alleen-lezen** GraphQL-query uit en geeft het antwoord terug. Mutaties worden geweigerd. Bij een mislukte schrijfactie komt de volledige Tibber-fout in de log.
+
+## Tests
+
+```bash
+pip install -r requirements_test.txt
+pytest
+```

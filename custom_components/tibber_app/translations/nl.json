@@ -1,0 +1,83 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Tibber app",
+        "description": "Log in met je Tibber-account. Deze integratie gebruikt de niet-officiële API van de Tibber-app en kan zonder aankondiging stoppen met werken.",
+        "data": {
+          "email": "E-mail",
+          "password": "Wachtwoord"
+        }
+      },
+      "home": {
+        "title": "Kies een huis",
+        "data": {
+          "home_id": "Huis"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Opnieuw inloggen",
+        "description": "Tibber accepteert het wachtwoord voor {email} niet meer. Voer het opnieuw in.",
+        "data": {
+          "password": "Wachtwoord"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "E-mail of wachtwoord klopt niet.",
+      "cannot_connect": "Kan Tibber niet bereiken.",
+      "unknown": "Onverwachte fout."
+    },
+    "abort": {
+      "already_configured": "Dit huis is al ingesteld.",
+      "no_homes": "Dit Tibber-account heeft geen huis.",
+      "wrong_account": "Dit wachtwoord hoort bij een account zonder dit huis.",
+      "reauth_successful": "Opnieuw ingelogd."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Teruglezen uit Tibber",
+        "data": {
+          "scan_interval": "Interval"
+        },
+        "data_description": {
+          "scan_interval": "Hoe vaak de gekozen auto en accustand uit Tibber worden gelezen. Lezen maakt geen nieuw laadplan."
+        }
+      }
+    }
+  },
+  "entity": {
+    "select": {
+      "preferred_vehicle": {
+        "name": "Op te laden auto"
+      }
+    },
+    "number": {
+      "battery_level": {
+        "name": "Accustand voor slim laden"
+      }
+    }
+  },
+  "services": {
+    "debug_query": {
+      "name": "Diagnose-query",
+      "description": "Voert een alleen-lezen GraphQL-query uit op de Tibber-app-API en geeft het antwoord terug. Bedoeld om uit te zoeken waarom iets niet werkt.",
+      "fields": {
+        "config_entry": {
+          "name": "Integratie",
+          "description": "Welke Tibber app-integratie; leeg is de eerste."
+        },
+        "query": {
+          "name": "Query",
+          "description": "GraphQL-query (geen mutaties)."
+        },
+        "variables": {
+          "name": "Variabelen",
+          "description": "GraphQL-variabelen."
+        }
+      }
+    }
+  }
+}

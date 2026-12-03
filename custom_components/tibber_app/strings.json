@@ -1,0 +1,83 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Tibber app",
+        "description": "Log in with your Tibber account. This integration uses the unofficial Tibber app API and may stop working without notice.",
+        "data": {
+          "email": "Email",
+          "password": "Password"
+        }
+      },
+      "home": {
+        "title": "Choose a home",
+        "data": {
+          "home_id": "Home"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Log in again",
+        "description": "Tibber no longer accepts the password for {email}. Please enter it again.",
+        "data": {
+          "password": "Password"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Invalid email or password.",
+      "cannot_connect": "Cannot reach Tibber.",
+      "unknown": "Unexpected error."
+    },
+    "abort": {
+      "already_configured": "This home is already configured.",
+      "no_homes": "This Tibber account has no home.",
+      "wrong_account": "This password belongs to an account without this home.",
+      "reauth_successful": "Re-authentication was successful."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Read back from Tibber",
+        "data": {
+          "scan_interval": "Interval"
+        },
+        "data_description": {
+          "scan_interval": "How often the selected vehicle and battery level are read from Tibber. Reading does not create a new charging plan."
+        }
+      }
+    }
+  },
+  "entity": {
+    "select": {
+      "preferred_vehicle": {
+        "name": "Vehicle to charge"
+      }
+    },
+    "number": {
+      "battery_level": {
+        "name": "Smart charging battery level"
+      }
+    }
+  },
+  "services": {
+    "debug_query": {
+      "name": "Debug query",
+      "description": "Runs a read-only GraphQL query against the Tibber app API and returns the response. Meant for diagnosing problems.",
+      "fields": {
+        "config_entry": {
+          "name": "Integration",
+          "description": "Which Tibber app integration; empty uses the first one."
+        },
+        "query": {
+          "name": "Query",
+          "description": "GraphQL query (no mutations)."
+        },
+        "variables": {
+          "name": "Variables",
+          "description": "GraphQL variables."
+        }
+      }
+    }
+  }
+}
