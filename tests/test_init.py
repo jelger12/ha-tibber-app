@@ -18,7 +18,7 @@ from pytest_homeassistant_custom_component.common import (
 
 from custom_components.tibber_app.const import CONF_SCAN_INTERVAL
 
-from .conftest import CHARGER_ID, ZOE_ID, FakeTibber
+from .conftest import AUTO_ID, CHARGER_ID, ZOE_ID, FakeTibber
 
 SELECT = "select.laadpunt_vehicle_to_charge"
 ZOE_NUMBER = "number.zoe_smart_charging_battery_level"
@@ -39,7 +39,7 @@ async def test_setup_creates_entities(
 
     state = hass.states.get(SELECT)
     assert state.state == "e-208"
-    assert state.attributes["options"] == ["Zoe", "e-208"]
+    assert state.attributes["options"] == ["Zoe", "e-208", "Automatische selectie"]
     assert hass.states.get(ZOE_NUMBER).state == "25"
     assert hass.states.get(E208_NUMBER).state == "49"
 
@@ -71,6 +71,61 @@ async def test_select_unknown_option(
     with pytest.raises(ServiceValidationError):
         await entity.async_select_option("Tesla")
     assert fake_tibber.mutations == []
+
+
+async def test_select_auto_selection(
+    hass: HomeAssistant, fake_tibber: FakeTibber, config_entry: MockConfigEntry
+) -> None:
+    await setup(hass, config_entry)
+    await hass.services.async_call(
+        "select",
+        "select_option",
+        {"entity_id": SELECT, "option": "Automatische selectie"},
+        blocking=True,
+    )
+    await hass.async_block_till_done()
+    assert fake_tibber.mutations[-1]["settings"] == [
+        {"key": "preferredVehicleId", "value": AUTO_ID}
+    ]
+    assert hass.states.get(SELECT).state == "Automatische selectie"
+
+
+async def test_auto_selection_set_in_app(
+    hass: HomeAssistant, fake_tibber: FakeTibber, config_entry: MockConfigEntry
+) -> None:
+    fake_tibber.preferred = AUTO_ID
+    await setup(hass, config_entry)
+    assert hass.states.get(SELECT).state == "Automatische selectie"
+
+
+async def test_outside_change_is_logged(
+    hass: HomeAssistant,
+    fake_tibber: FakeTibber,
+    config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    await setup(hass, config_entry)
+    fake_tibber.preferred = AUTO_ID
+    freezer.tick(timedelta(minutes=15))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert "buiten Home Assistant gewijzigd: e-208 -> Automatische selectie" in caplog.text
+
+
+async def test_own_change_is_not_logged(
+    hass: HomeAssistant,
+    fake_tibber: FakeTibber,
+    config_entry: MockConfigEntry,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    await setup(hass, config_entry)
+    await hass.services.async_call(
+        "select", "select_option", {"entity_id": SELECT, "option": "Zoe"}, blocking=True
+    )
+    await hass.async_block_till_done()
+    assert hass.states.get(SELECT).state == "Zoe"
+    assert "buiten Home Assistant" not in caplog.text
 
 
 async def test_set_battery_level(
