@@ -8,6 +8,7 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .api import Charger
+from .const import AUTO_SELECT_OPTION, AUTO_SELECT_VEHICLE_ID
 from .coordinator import TibberAppConfigEntry, TibberAppCoordinator
 from .entity import TibberAppEntity
 
@@ -59,28 +60,39 @@ class TibberPreferredVehicleSelect(TibberAppEntity, SelectEntity):
 
     @property
     def options(self) -> list[str]:
-        """Return the names of the vehicles on this charger."""
+        """Return the names of the vehicles on this charger, plus auto-select."""
         charger = self._charger
-        return [v.name for v in charger.vehicles] if charger else []
+        if charger is None:
+            return []
+        return [v.name for v in charger.vehicles] + [AUTO_SELECT_OPTION]
 
     @property
     def current_option(self) -> str | None:
         """Return the vehicle Tibber charges on this charger."""
         charger = self._charger
-        preferred = charger.preferred_vehicle if charger else None
+        if charger is None:
+            return None
+        if charger.auto_select:
+            return AUTO_SELECT_OPTION
+        preferred = charger.preferred_vehicle
         return preferred.name if preferred else None
 
     async def async_select_option(self, option: str) -> None:
         """Make Tibber charge another vehicle on this charger."""
         charger = self._charger
-        vehicle = next(
-            (v for v in charger.vehicles if v.name == option), None
-        ) if charger else None
-        if vehicle is None:
-            raise ServiceValidationError(f"Onbekende auto: {option}")
+        if charger is not None and option == AUTO_SELECT_OPTION:
+            vehicle_id = AUTO_SELECT_VEHICLE_ID
+        else:
+            vehicle = next(
+                (v for v in charger.vehicles if v.name == option), None
+            ) if charger else None
+            if vehicle is None:
+                raise ServiceValidationError(f"Onbekende auto: {option}")
+            vehicle_id = vehicle.id
+        self.coordinator.expect_preferred_vehicle(self.charger_id, vehicle_id)
         await self._async_call(
             self.coordinator.client.async_set_preferred_vehicle(
-                self.coordinator.home_id, self.charger_id, vehicle.id
+                self.coordinator.home_id, self.charger_id, vehicle_id
             ),
             "auto kiezen",
         )

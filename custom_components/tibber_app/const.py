@@ -27,3 +27,8 @@ GIZMO_ELECTRIC_VEHICLE: Final = "ELECTRIC_VEHICLE"
 
 SETTING_PREFERRED_VEHICLE: Final = "preferredVehicleId"
 SETTING_BATTERY_LEVEL: Final = "offline.vehicle.batteryLevel"
+
+# preferredVehicleId holds this nil UUID when "Automatische selectie" is
+# chosen in the app: Tibber then detects the car itself.
+AUTO_SELECT_VEHICLE_ID: Final = "00000000-0000-0000-0000-000000000000"
+AUTO_SELECT_OPTION: Final = "Automatische selectie"

@@ -21,6 +21,7 @@ from typing import Any
 import aiohttp
 
 from .const import (
+    AUTO_SELECT_VEHICLE_ID,
     GIZMO_ELECTRIC_VEHICLE,
     GIZMO_EV_CHARGER,
     GQL_URL,
@@ -33,7 +34,7 @@ from .const import (
 
 _LOGGER = logging.getLogger(__name__)
 
-USER_AGENT = "HomeAssistant-tibber_app/0.1.3"
+USER_AGENT = "HomeAssistant-tibber_app/0.1.4"
 REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=30)
 AUTH_ERROR_CODES = {"UNAUTHENTICATED", "UNAUTHORIZED", "FORBIDDEN"}
 
@@ -107,6 +108,11 @@ class Charger:
         return next(
             (v for v in self.vehicles if v.id == self.preferred_vehicle_id), None
         )
+
+    @property
+    def auto_select(self) -> bool:
+        """Return True if Tibber detects the car itself on this charger."""
+        return self.preferred_vehicle_id == AUTO_SELECT_VEHICLE_ID
 
 
 @dataclass(slots=True)
@@ -367,7 +373,10 @@ class TibberAppClient:
     async def async_set_preferred_vehicle(
         self, home_id: str, charger_id: str, vehicle_id: str
     ) -> None:
-        """Set which vehicle Tibber charges on a charger."""
+        """Set which vehicle Tibber charges on a charger.
+
+        Pass AUTO_SELECT_VEHICLE_ID to let Tibber detect the car itself.
+        """
         await self.query(
             "mutation SetVehicleChargerSettings($homeId: String!, "
             "$chargerId: String!, $settings: [SettingsItemInput!]) { me { "
