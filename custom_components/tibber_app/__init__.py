@@ -24,7 +24,12 @@ from .api import TibberAppClient, TibberAppError, TibberAppGraphQLError
 from .const import DOMAIN
 from .coordinator import TibberAppConfigEntry, TibberAppCoordinator
 
-PLATFORMS: list[Platform] = [Platform.NUMBER, Platform.SELECT]
+PLATFORMS: list[Platform] = [
+    Platform.BUTTON,
+    Platform.NUMBER,
+    Platform.SELECT,
+    Platform.SENSOR,
+]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 SERVICE_DEBUG_QUERY = "debug_query"

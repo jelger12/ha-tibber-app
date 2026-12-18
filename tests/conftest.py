@@ -64,6 +64,10 @@ class FakeTibber:
         self.auth_error_style = "http"
         self.preferred: str | None = E208_ID
         self.car_connected = False
+        # The car of the running session (isPreferred), while connected.
+        self.session_vehicle: str | None = None
+        self.session_id = 1
+        self.smart_session = True
         self.levels = {ZOE_ID: 25, E208_ID: 49}
         self.vehicles = {ZOE_ID: "Zoe", E208_ID: "e-208"}
         self.mutations: list[dict[str, Any]] = []
@@ -116,7 +120,22 @@ class FakeTibber:
         if "homes { id }" in query:
             return self._ok(method, url, {"me": {"homes": [{"id": HOME_ID}]}})
         if "SetVehicleChargerSettings" in query:
-            if variables["settings"][0]["key"] != "preferredVehicleId":
+            key = variables["settings"][0]["key"]
+            value = variables["settings"][0]["value"]
+            if key == "selectPreferredVehicle" and self.car_connected:
+                self.mutations.append(variables)
+                self.session_vehicle = value
+                self.session_id += 1
+                return self._ok(method, url, {"me": {"home": {}}})
+            if key == "action" and self.car_connected and value in self._actions():
+                self.mutations.append(variables)
+                if "enableSmartCharging" in value:
+                    self.smart_session = True
+                elif "startCharging" in value:
+                    self.smart_session = False
+                self.session_id += 1
+                return self._ok(method, url, {"me": {"home": {}}})
+            if key != "preferredVehicleId":
                 # What the real API answers for an unknown setting key.
                 return AiohttpClientMockResponse(
                     method,
@@ -163,11 +182,14 @@ class FakeTibber:
                 # Like the real API: isPreferred only follows the setting
                 # while a car is connected; the setting itself is in
                 # userSettings.
+                "chargingStatus": "charging" if self.car_connected else "disconnected",
+                "actionButtons": [{"action": a} for a in self._actions()],
                 "vehicles": [
                     {
                         "id": vid,
                         "name": name,
-                        "isPreferred": self.car_connected and vid == self.preferred,
+                        "isPreferred": self.car_connected
+                        and vid == self.session_vehicle,
                     }
                     for vid, name in self.vehicles.items()
                 ],
@@ -180,6 +202,21 @@ class FakeTibber:
         for alias, vid in re.findall(r'(v\d+): vehicle\(id: "([^"]+)"\)', query):
             me[alias] = {"battery": {"level": self.levels.get(vid)}}
         return {"me": me}
+
+    def connect(self, vehicle_id: str) -> None:
+        """Plug a car in: Tibber puts the session on that car."""
+        self.car_connected = True
+        self.session_vehicle = vehicle_id
+
+    def _actions(self) -> list[str]:
+        if not self.car_connected:
+            return []
+        suffix = f":charger-internal:session-{self.session_id}"
+        names = ["startCharging"] if self.smart_session else [
+            "stopCharging",
+            "enableSmartCharging",
+        ]
+        return [f"grpc.vehicle.{n}{suffix}" for n in names] + ["selectPreferredVehicle"]
 
     @staticmethod
     def _ok(method, url, data):

@@ -32,3 +32,18 @@ SETTING_BATTERY_LEVEL: Final = "offline.vehicle.batteryLevel"
 # chosen in the app: Tibber then detects the car itself.
 AUTO_SELECT_VEHICLE_ID: Final = "00000000-0000-0000-0000-000000000000"
 AUTO_SELECT_OPTION: Final = "Automatische selectie"
+
+# During a charging session the app switches the car with this key, not
+# with preferredVehicleId: that one only applies from the next session.
+SETTING_SELECT_SESSION_VEHICLE: Final = "selectPreferredVehicle"
+# Session buttons ("Charge right away", ...) are run by sending their
+# server-given action text as the value of this key.
+SETTING_ACTION: Final = "action"
+ACTION_PREFIX: Final = "grpc.vehicle."
+ACTION_SELECT_SESSION_VEHICLE: Final = "selectPreferredVehicle"
+CHARGING_STATUS_DISCONNECTED: Final = "disconnected"
+
+# Session actions exposed as buttons, by the name after ACTION_PREFIX.
+ACTION_START_CHARGING: Final = "startCharging"
+ACTION_STOP_CHARGING: Final = "stopCharging"
+ACTION_ENABLE_SMART_CHARGING: Final = "enableSmartCharging"

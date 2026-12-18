@@ -21,20 +21,25 @@ from typing import Any
 import aiohttp
 
 from .const import (
+    ACTION_PREFIX,
+    ACTION_SELECT_SESSION_VEHICLE,
     AUTO_SELECT_VEHICLE_ID,
+    CHARGING_STATUS_DISCONNECTED,
     GIZMO_ELECTRIC_VEHICLE,
     GIZMO_EV_CHARGER,
     GQL_URL,
     LOGIN_URL,
     SETTING_BATTERY_LEVEL,
+    SETTING_ACTION,
     SETTING_PREFERRED_VEHICLE,
+    SETTING_SELECT_SESSION_VEHICLE,
     TOKEN_EXPIRY_MARGIN,
     TOKEN_FALLBACK_LIFETIME,
 )
 
 _LOGGER = logging.getLogger(__name__)
 
-USER_AGENT = "HomeAssistant-tibber_app/0.1.4"
+USER_AGENT = "HomeAssistant-tibber_app/0.2.0"
 REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=30)
 AUTH_ERROR_CODES = {"UNAUTHENTICATED", "UNAUTHORIZED", "FORBIDDEN"}
 
@@ -96,6 +101,22 @@ class Charger:
     name: str
     vehicles: list[ChargerVehicle] = field(default_factory=list)
     preferred_vehicle_id: str | None = None
+    charging_status: str | None = None
+    # Session actions Tibber offers now, by name ("startCharging"), with
+    # the full action text to send back.
+    actions: dict[str, str] = field(default_factory=dict)
+    can_change_session_vehicle: bool = False
+
+    @property
+    def session_vehicle(self) -> ChargerVehicle | None:
+        """Return the car of the running charging session, if any.
+
+        Tibber marks it with isPreferred. It can differ from the
+        preferredVehicleId setting, which only applies to new sessions.
+        """
+        if self.charging_status in (None, CHARGING_STATUS_DISCONNECTED):
+            return None
+        return next((v for v in self.vehicles if v.is_preferred), None)
 
     @property
     def preferred_vehicle(self) -> ChargerVehicle | None:
@@ -303,7 +324,8 @@ class TibberAppClient:
         """
         charger_parts = " ".join(
             f"c{i}: vehicleCharger(id: {_quote(cid)}) "
-            "{ vehicles { id name isPreferred } userSettings { key value } }"
+            "{ chargingStatus actionButtons { action } "
+            "vehicles { id name isPreferred } userSettings { key value } }"
             for i, cid in enumerate(charger_ids)
         )
         vehicle_parts = " ".join(
@@ -344,10 +366,24 @@ class TibberAppClient:
                 if s and s.get("key")
             }
             preferred = settings.get(SETTING_PREFERRED_VEHICLE)
+            actions: dict[str, str] = {}
+            can_change = False
+            for button in node.get("actionButtons") or []:
+                action = (button or {}).get("action")
+                if not isinstance(action, str):
+                    continue
+                if action == ACTION_SELECT_SESSION_VEHICLE:
+                    can_change = True
+                elif action.startswith(ACTION_PREFIX):
+                    name = action.removeprefix(ACTION_PREFIX).split(":", 1)[0]
+                    actions[name] = action
             status.chargers[cid] = Charger(
                 id=cid,
                 name=names.get(cid, cid),
                 preferred_vehicle_id=preferred if isinstance(preferred, str) else None,
+                charging_status=node.get("chargingStatus"),
+                actions=actions,
+                can_change_session_vehicle=can_change,
                 vehicles=[
                     ChargerVehicle(
                         id=v["id"],
@@ -370,13 +406,9 @@ class TibberAppClient:
             )
         return status, listed_chargers, listed_vehicles
 
-    async def async_set_preferred_vehicle(
-        self, home_id: str, charger_id: str, vehicle_id: str
+    async def _set_charger_setting(
+        self, home_id: str, charger_id: str, key: str, value: Any
     ) -> None:
-        """Set which vehicle Tibber charges on a charger.
-
-        Pass AUTO_SELECT_VEHICLE_ID to let Tibber detect the car itself.
-        """
         await self.query(
             "mutation SetVehicleChargerSettings($homeId: String!, "
             "$chargerId: String!, $settings: [SettingsItemInput!]) { me { "
@@ -385,11 +417,40 @@ class TibberAppClient:
             {
                 "homeId": home_id,
                 "chargerId": charger_id,
-                "settings": [
-                    {"key": SETTING_PREFERRED_VEHICLE, "value": vehicle_id}
-                ],
+                "settings": [{"key": key, "value": value}],
             },
         )
+
+    async def async_set_preferred_vehicle(
+        self,
+        home_id: str,
+        charger_id: str,
+        vehicle_id: str,
+        *,
+        switch_session: bool = False,
+    ) -> None:
+        """Set which vehicle Tibber charges on a charger.
+
+        Pass AUTO_SELECT_VEHICLE_ID to let Tibber detect the car itself.
+        preferredVehicleId only applies from the next session. With
+        switch_session, the running session is moved to the car as well,
+        the way the app's "Change car" does it; Tibber then starts a new
+        session for that car. Only do that while Tibber offers "Change car",
+        it rejects the key without a session.
+        """
+        await self._set_charger_setting(
+            home_id, charger_id, SETTING_PREFERRED_VEHICLE, vehicle_id
+        )
+        if switch_session and vehicle_id != AUTO_SELECT_VEHICLE_ID:
+            await self._set_charger_setting(
+                home_id, charger_id, SETTING_SELECT_SESSION_VEHICLE, vehicle_id
+            )
+
+    async def async_run_charger_action(
+        self, home_id: str, charger_id: str, action: str
+    ) -> None:
+        """Run a session action Tibber offered, like "Charge right away"."""
+        await self._set_charger_setting(home_id, charger_id, SETTING_ACTION, action)
 
     async def async_set_battery_level(
         self, home_id: str, vehicle_id: str, level: int

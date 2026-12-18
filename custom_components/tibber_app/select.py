@@ -92,7 +92,11 @@ class TibberPreferredVehicleSelect(TibberAppEntity, SelectEntity):
         self.coordinator.expect_preferred_vehicle(self.charger_id, vehicle_id)
         await self._async_call(
             self.coordinator.client.async_set_preferred_vehicle(
-                self.coordinator.home_id, self.charger_id, vehicle_id
+                self.coordinator.home_id,
+                self.charger_id,
+                vehicle_id,
+                switch_session=charger is not None
+                and charger.can_change_session_vehicle,
             ),
             "auto kiezen",
         )
