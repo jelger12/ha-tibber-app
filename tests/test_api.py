@@ -180,3 +180,27 @@ async def test_no_preferred_vehicle(hass: HomeAssistant, fake_tibber: FakeTibber
     fake_tibber.preferred = None
     status, _, _ = await get_status(make_client(hass))
     assert status.chargers[CHARGER_ID].preferred_vehicle is None
+
+
+async def test_session_state_and_actions(
+    hass: HomeAssistant, fake_tibber: FakeTibber
+) -> None:
+    fake_tibber.connect(ZOE_ID)
+    status, _, _ = await get_status(make_client(hass))
+    charger = status.chargers[CHARGER_ID]
+    assert charger.charging_status == "charging"
+    assert charger.session_vehicle.id == ZOE_ID
+    assert charger.can_change_session_vehicle
+    assert charger.actions == {
+        "startCharging": "grpc.vehicle.startCharging:charger-internal:session-1"
+    }
+
+
+async def test_no_session_without_car(
+    hass: HomeAssistant, fake_tibber: FakeTibber
+) -> None:
+    status, _, _ = await get_status(make_client(hass))
+    charger = status.chargers[CHARGER_ID]
+    assert charger.session_vehicle is None
+    assert charger.actions == {}
+    assert not charger.can_change_session_vehicle

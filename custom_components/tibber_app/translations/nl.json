@@ -58,6 +58,22 @@
       "battery_level": {
         "name": "Accustand voor slim laden"
       }
+    },
+    "sensor": {
+      "session_vehicle": {
+        "name": "Auto in sessie"
+      }
+    },
+    "button": {
+      "start_charging": {
+        "name": "Direct laden"
+      },
+      "enable_smart_charging": {
+        "name": "Slim laden aanzetten"
+      },
+      "stop_charging": {
+        "name": "Stoppen met laden"
+      }
     }
   },
   "services": {

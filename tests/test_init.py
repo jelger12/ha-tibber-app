@@ -18,7 +18,7 @@ from pytest_homeassistant_custom_component.common import (
 
 from custom_components.tibber_app.const import CONF_SCAN_INTERVAL
 
-from .conftest import AUTO_ID, CHARGER_ID, ZOE_ID, FakeTibber
+from .conftest import AUTO_ID, CHARGER_ID, E208_ID, ZOE_ID, FakeTibber
 
 SELECT = "select.laadpunt_vehicle_to_charge"
 ZOE_NUMBER = "number.zoe_smart_charging_battery_level"
@@ -242,3 +242,107 @@ async def test_setup_retries_when_tibber_is_down(
     config_entry.add_to_hass(hass)
     await hass.config_entries.async_setup(config_entry.entry_id)
     assert config_entry.state is ConfigEntryState.SETUP_RETRY
+
+
+SESSION_SENSOR = "sensor.laadpunt_vehicle_in_session"
+START_BUTTON = "button.laadpunt_charge_right_away"
+SMART_BUTTON = "button.laadpunt_turn_on_smart_charging"
+STOP_BUTTON = "button.laadpunt_stop_charging"
+
+
+async def test_session_vehicle_sensor(
+    hass: HomeAssistant,
+    fake_tibber: FakeTibber,
+    config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    await setup(hass, config_entry)
+    assert hass.states.get(SESSION_SENSOR).state == "unknown"
+    fake_tibber.connect(ZOE_ID)
+    freezer.tick(timedelta(minutes=15))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    # The session can be on another car than the select (e-208).
+    assert hass.states.get(SESSION_SENSOR).state == "Zoe"
+    assert hass.states.get(SELECT).state == "e-208"
+
+
+async def test_select_without_session_sets_preference_only(
+    hass: HomeAssistant, fake_tibber: FakeTibber, config_entry: MockConfigEntry
+) -> None:
+    await setup(hass, config_entry)
+    await hass.services.async_call(
+        "select", "select_option", {"entity_id": SELECT, "option": "Zoe"}, blocking=True
+    )
+    keys = [m["settings"][0]["key"] for m in fake_tibber.mutations]
+    assert keys == ["preferredVehicleId"]
+
+
+async def test_select_during_session_switches_session(
+    hass: HomeAssistant, fake_tibber: FakeTibber, config_entry: MockConfigEntry
+) -> None:
+    fake_tibber.connect(E208_ID)
+    await setup(hass, config_entry)
+    assert hass.states.get(SESSION_SENSOR).state == "e-208"
+    await hass.services.async_call(
+        "select", "select_option", {"entity_id": SELECT, "option": "Zoe"}, blocking=True
+    )
+    await hass.async_block_till_done()
+    assert [m["settings"][0] for m in fake_tibber.mutations] == [
+        {"key": "preferredVehicleId", "value": ZOE_ID},
+        {"key": "selectPreferredVehicle", "value": ZOE_ID},
+    ]
+    assert hass.states.get(SESSION_SENSOR).state == "Zoe"
+    assert hass.states.get(SELECT).state == "Zoe"
+
+
+async def test_auto_selection_does_not_switch_session(
+    hass: HomeAssistant, fake_tibber: FakeTibber, config_entry: MockConfigEntry
+) -> None:
+    fake_tibber.connect(E208_ID)
+    await setup(hass, config_entry)
+    await hass.services.async_call(
+        "select",
+        "select_option",
+        {"entity_id": SELECT, "option": "Automatische selectie"},
+        blocking=True,
+    )
+    keys = [m["settings"][0]["key"] for m in fake_tibber.mutations]
+    assert keys == ["preferredVehicleId"]
+
+
+async def test_buttons_follow_what_tibber_offers(
+    hass: HomeAssistant, fake_tibber: FakeTibber, config_entry: MockConfigEntry
+) -> None:
+    await setup(hass, config_entry)
+    for button in (START_BUTTON, SMART_BUTTON, STOP_BUTTON):
+        assert hass.states.get(button).state == "unavailable"
+
+    fake_tibber.connect(ZOE_ID)
+    await hass.config_entries.async_reload(config_entry.entry_id)
+    await hass.async_block_till_done()
+    # A smart session offers only "Charge right away".
+    assert hass.states.get(START_BUTTON).state != "unavailable"
+    assert hass.states.get(SMART_BUTTON).state == "unavailable"
+
+    await hass.services.async_call(
+        "button", "press", {"entity_id": START_BUTTON}, blocking=True
+    )
+    await hass.async_block_till_done()
+    assert fake_tibber.mutations[-1]["settings"] == [
+        {"key": "action", "value": "grpc.vehicle.startCharging:charger-internal:session-1"}
+    ]
+    # Now charging without optimisation: smart charging can be turned back on.
+    assert hass.states.get(START_BUTTON).state == "unavailable"
+    assert hass.states.get(SMART_BUTTON).state != "unavailable"
+    assert hass.states.get(STOP_BUTTON).state != "unavailable"
+
+
+async def test_unavailable_button_press_is_refused(
+    hass: HomeAssistant, fake_tibber: FakeTibber, config_entry: MockConfigEntry
+) -> None:
+    await setup(hass, config_entry)
+    entity = hass.data["entity_components"]["button"].get_entity(START_BUTTON)
+    with pytest.raises(ServiceValidationError):
+        await entity.async_press()
+    assert fake_tibber.mutations == []

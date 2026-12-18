@@ -58,6 +58,22 @@
       "battery_level": {
         "name": "Smart charging battery level"
       }
+    },
+    "sensor": {
+      "session_vehicle": {
+        "name": "Vehicle in session"
+      }
+    },
+    "button": {
+      "start_charging": {
+        "name": "Charge right away"
+      },
+      "enable_smart_charging": {
+        "name": "Turn on smart charging"
+      },
+      "stop_charging": {
+        "name": "Stop charging"
+      }
     }
   },
   "services": {
