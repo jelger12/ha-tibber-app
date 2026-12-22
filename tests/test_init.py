@@ -296,6 +296,21 @@ async def test_select_during_session_switches_session(
     assert hass.states.get(SELECT).state == "Zoe"
 
 
+async def test_select_right_after_plug_in_switches_session(
+    hass: HomeAssistant, fake_tibber: FakeTibber, config_entry: MockConfigEntry
+) -> None:
+    await setup(hass, config_entry)
+    # Plugged in after the last poll: HA still thinks nothing is connected.
+    fake_tibber.connect(E208_ID)
+    await hass.services.async_call(
+        "select", "select_option", {"entity_id": SELECT, "option": "Zoe"}, blocking=True
+    )
+    await hass.async_block_till_done()
+    keys = [m["settings"][0]["key"] for m in fake_tibber.mutations]
+    assert keys == ["preferredVehicleId", "selectPreferredVehicle"]
+    assert hass.states.get(SESSION_SENSOR).state == "Zoe"
+
+
 async def test_auto_selection_does_not_switch_session(
     hass: HomeAssistant, fake_tibber: FakeTibber, config_entry: MockConfigEntry
 ) -> None:
