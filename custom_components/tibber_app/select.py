@@ -79,6 +79,10 @@ class TibberPreferredVehicleSelect(TibberAppEntity, SelectEntity):
 
     async def async_select_option(self, option: str) -> None:
         """Make Tibber charge another vehicle on this charger."""
+        # Read the charger first: right after a car is plugged in, the last
+        # poll still says "disconnected", and then only the preference for
+        # the next session would be written, not the running session.
+        await self.coordinator.async_refresh()
         charger = self._charger
         if charger is not None and option == AUTO_SELECT_OPTION:
             vehicle_id = AUTO_SELECT_VEHICLE_ID
